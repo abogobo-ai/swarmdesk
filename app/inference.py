@@ -60,14 +60,18 @@ class MockProvider:
                 "provider": self.name}
 
     def draft(self, ticket: dict, evidence: list[dict]) -> dict:
+        # First-pass behavior: answer from the single strongest source.
+        # Using *everything* the Researcher retrieved — and citing it
+        # in the Sources block — is what the revision pass adds after
+        # a Verifier bounce (see drafter agent + verify() below).
         name = ticket.get("requester", "there").split("@")[0] or "there"
         lines = [f"Hi {name},", "",
                  f"Thanks for reaching out about \"{ticket['subject']}\". "
                  "We're sorry for the trouble — here's what we found:"]
         if evidence:
-            for art in evidence:
-                snippet = re.sub(r"\s+", " ", art["body"]).strip()[:220]
-                lines.append(f"- From our guide \"{art['title']}\": {snippet}")
+            art = evidence[0]
+            snippet = re.sub(r"\s+", " ", art["body"]).strip()[:220]
+            lines.append(f"- From our guide \"{art['title']}\": {snippet}")
         else:
             lines.append("- Our team is investigating this with the "
                          "details you provided.")
@@ -81,8 +85,23 @@ class MockProvider:
         issues = []
         if len(draft) < 80:
             issues.append("draft too short to be helpful")
-        if evidence and not any(a["title"] in draft for a in evidence):
+        uncited = [a["title"] for a in evidence if a["title"] not in draft]
+        if evidence and len(uncited) == len(evidence):
             issues.append("draft does not cite any retrieved KB evidence")
+        elif uncited:
+            issues.append(
+                "draft ignores retrieved evidence: " + "; ".join(uncited))
+        # Grounding-completeness gate: when the Researcher grounded the
+        # ticket in MULTIPLE sources, the reply must carry an explicit
+        # "Sources consulted" block citing every one of them, so a
+        # human can audit the grounding at a glance. The Drafter's
+        # first pass quotes sources inline but omits the block — this
+        # is the check that produces the (single, bounded) revision
+        # bounce the Orchestrator forwards as revision notes.
+        if len(evidence) >= 2 and "Sources consulted" not in draft:
+            issues.append(
+                "multi-source draft is missing the 'Sources consulted' "
+                "citation block listing all retrieved evidence")
         if "TODO" in draft or "lorem" in draft.lower():
             issues.append("draft contains placeholder text")
         return {"approved": not issues, "issues": issues,
@@ -109,6 +128,10 @@ class RemoteProvider:
         if self.kind == "zyrelyx":
             out = adapter.call("/inference", prompt)
             return out if isinstance(out, dict) else {}
+        headers = {"Content-Type": "application/json"}
+        if config.inference_api_key:
+            # Keyless free tiers (e.g. Pollinations anonymous) omit it.
+            headers["Authorization"] = f"Bearer {config.inference_api_key}"
         req = urllib.request.Request(
             f"{config.inference_api_base.rstrip('/')}/chat/completions",
             data=json.dumps({
@@ -117,8 +140,7 @@ class RemoteProvider:
                              {"role": "user", "content": user}],
                 "response_format": {"type": "json_object"},
             }).encode("utf-8"),
-            headers={"Content-Type": "application/json",
-                     "Authorization": f"Bearer {config.inference_api_key}"},
+            headers=headers,
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=30) as resp:

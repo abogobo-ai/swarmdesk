@@ -32,7 +32,9 @@ class Config:
 
     @property
     def inference_remote_configured(self) -> bool:
-        return bool(self.inference_api_base and self.inference_api_key)
+        # A base URL alone is enough: some free tiers (Pollinations
+        # anonymous) serve chat completions without any API key.
+        return bool(self.inference_api_base)
 
 
 config = Config()
