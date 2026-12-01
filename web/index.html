@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwarmDesk — Multi-Agent Support Operations</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>SwarmDesk</h1>
+  <p class="tagline">Multi-agent support operations: an Orchestrator routes every
+     ticket through Classifier, Researcher, Drafter and Verifier agents that
+     coordinate over an agent-to-agent bus — every step audited.</p>
+  <div id="badges" class="badges">loading platform status…</div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>New ticket</h2>
+    <form id="ticket-form">
+      <input id="f-subject" placeholder="Subject" required>
+      <input id="f-requester" placeholder="Requester email (optional)">
+      <textarea id="f-body" placeholder="Describe the problem…" required></textarea>
+      <button type="submit">Submit ticket</button>
+      <button type="button" id="seed-btn" class="secondary">Load demo tickets</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Tickets</h2>
+    <div id="tickets">—</div>
+  </section>
+
+  <section class="panel">
+    <h2>Agent Activity Feed <small>(agent-to-agent bus)</small></h2>
+    <div id="feed">—</div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
