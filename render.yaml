@@ -1,0 +1,22 @@
+# SwarmDesk — Render free-tier deployment (single web service).
+# Render injects PORT automatically; app/config.py reads it.
+# The free filesystem is ephemeral: the SQLite DB lives in /tmp and is
+# re-seeded (KB only) on every cold start. Demo tickets are created
+# from the UI's "Load demo tickets" button.
+services:
+  - type: web
+    name: swarmdesk
+    env: python
+    plan: free
+    buildCommand: "true"   # zero dependencies — nothing to build
+    startCommand: python3 -m app.server
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: SWARMDESK_DB
+        value: /tmp/swarmdesk.db
+      # Optional live inference (keyless free tier; see .env.example):
+      # - key: INFERENCE_API_BASE
+      #   value: https://text.pollinations.ai/openai
+      # - key: INFERENCE_MODEL
+      #   value: openai
