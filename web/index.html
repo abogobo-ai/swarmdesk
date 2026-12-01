@@ -9,34 +9,142 @@
 <body>
 <header>
   <h1>SwarmDesk</h1>
-  <p class="tagline">Multi-agent support operations: an Orchestrator routes every
-     ticket through Classifier, Researcher, Drafter and Verifier agents that
-     coordinate over an agent-to-agent bus — every step audited.</p>
+  <p class="tagline">Multi-agent support operations for small SaaS teams: an
+     Orchestrator routes every ticket through Classifier, Researcher, Drafter
+     and Verifier agents that coordinate over an agent-to-agent bus, grounded
+     in your knowledge base — and no draft reaches a human until an
+     independent Verifier has checked it.</p>
   <div id="badges" class="badges">loading platform status…</div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="kb">Knowledge Base</button>
+    <button class="tab" data-tab="pricing">Pricing</button>
+  </nav>
 </header>
 
 <main>
-  <section class="panel">
-    <h2>New ticket</h2>
-    <form id="ticket-form">
-      <input id="f-subject" placeholder="Subject" required>
-      <input id="f-requester" placeholder="Requester email (optional)">
-      <textarea id="f-body" placeholder="Describe the problem…" required></textarea>
-      <button type="submit">Submit ticket</button>
-      <button type="button" id="seed-btn" class="secondary">Load demo tickets</button>
-    </form>
-  </section>
+  <!-- ============================ DASHBOARD ============================ -->
+  <div id="tab-dashboard" class="tabpage">
+    <section class="stats" id="stats">
+      <div class="stat"><span class="num" id="st-total">–</span>
+        <span class="lbl">tickets processed</span></div>
+      <div class="stat"><span class="num" id="st-ready">–</span>
+        <span class="lbl">ready for human</span></div>
+      <div class="stat"><span class="num" id="st-sent">–</span>
+        <span class="lbl">approved &amp; sent</span></div>
+      <div class="stat"><span class="num" id="st-steps">–</span>
+        <span class="lbl">avg agent steps / ticket</span></div>
+      <div class="stat"><span class="num" id="st-bounce">–</span>
+        <span class="lbl">verifier bounce rate</span></div>
+      <div class="stat"><span class="num" id="st-kb">–</span>
+        <span class="lbl">KB articles</span></div>
+    </section>
 
-  <section class="panel">
-    <h2>Tickets</h2>
-    <div id="tickets">—</div>
-  </section>
+    <section class="panel">
+      <h2>New ticket</h2>
+      <form id="ticket-form">
+        <input id="f-subject" placeholder="Subject" required>
+        <input id="f-requester" placeholder="Requester email (optional)">
+        <textarea id="f-body" placeholder="Describe the problem…" required></textarea>
+        <div class="row">
+          <button type="submit">Submit ticket</button>
+          <button type="button" id="seed-btn" class="secondary">Load demo tickets (8)</button>
+        </div>
+      </form>
+    </section>
 
-  <section class="panel">
-    <h2>Agent Activity Feed <small>(agent-to-agent bus)</small></h2>
-    <div id="feed">—</div>
-  </section>
+    <section class="panel">
+      <h2>Tickets</h2>
+      <div id="tickets">—</div>
+    </section>
+
+    <section class="panel">
+      <h2>Agent Activity Feed <small>(agent-to-agent bus, live)</small></h2>
+      <div id="feed">—</div>
+    </section>
+  </div>
+
+  <!-- ========================== KNOWLEDGE BASE ========================= -->
+  <div id="tab-kb" class="tabpage hidden">
+    <section class="panel">
+      <h2 id="kb-form-title">Add article</h2>
+      <form id="kb-form">
+        <input id="kb-id" type="hidden">
+        <input id="kb-title" placeholder="Title" required>
+        <input id="kb-tags" placeholder="Tags (space separated, helps retrieval)">
+        <textarea id="kb-body" placeholder="Article body — the Researcher grounds drafts in this text…" required></textarea>
+        <div class="row">
+          <button type="submit">Save article</button>
+          <button type="button" id="kb-cancel" class="secondary hidden">Cancel edit</button>
+        </div>
+      </form>
+    </section>
+    <section class="panel">
+      <h2>Articles <small>(edits take effect on the next ticket — try it)</small></h2>
+      <div id="kb-list">—</div>
+    </section>
+  </div>
+
+  <!-- ============================= PRICING ============================= -->
+  <div id="tab-pricing" class="tabpage hidden">
+    <section class="panel">
+      <h2>Simple pricing, priced against one support hire</h2>
+      <p class="why">A single in-house support agent costs a small SaaS team
+        roughly <strong>$3,500/month</strong> fully loaded, and industry
+        benchmarks put a human-handled ticket at <strong>$15–$25</strong>.
+        SwarmDesk's agent crew produces a verified, evidence-grounded draft
+        for a few cents of compute — so we price at a small fraction of the
+        human cost and charge for <em>processed tickets</em>, not seats:
+        your team size shouldn't be a tax on getting help.</p>
+      <div class="tiers">
+        <div class="tier">
+          <h3>Starter</h3>
+          <div class="price">$29<span>/mo</span></div>
+          <ul>
+            <li>500 agent-processed tickets / month</li>
+            <li>Full 4-agent pipeline with verifier gate</li>
+            <li>Knowledge base up to 100 articles</li>
+            <li>Audit trail &amp; activity feed</li>
+          </ul>
+        </div>
+        <div class="tier featured">
+          <h3>Growth</h3>
+          <div class="price">$79<span>/mo</span></div>
+          <ul>
+            <li>2,500 agent-processed tickets / month</li>
+            <li>Unlimited knowledge base</li>
+            <li>Verifier analytics &amp; bounce-rate tuning</li>
+            <li>SLA timers &amp; priority routing</li>
+            <li>Overage $0.08 / ticket</li>
+          </ul>
+        </div>
+        <div class="tier">
+          <h3>Scale</h3>
+          <div class="price">$199<span>/mo</span></div>
+          <ul>
+            <li>10,000 agent-processed tickets / month</li>
+            <li>Multiple workspaces &amp; SSO</li>
+            <li>Custom verifier policies</li>
+            <li>Bring-your-own model endpoint</li>
+            <li>Overage $0.05 / ticket</li>
+          </ul>
+        </div>
+      </div>
+      <p class="why">Why this works commercially: at Growth volume the
+        customer pays about <strong>$0.03 per verified draft</strong> versus
+        $15+ for a fully human first response — the ROI conversation is a
+        single sentence, churn risk is low because the knowledge base and
+        audit history live in SwarmDesk, and expansion revenue comes from
+        ticket volume growing with the customer's own support load.</p>
+    </section>
+  </div>
 </main>
+
+<footer>
+  SwarmDesk — built for the Zyrelyx Global AI Hackathon (Dec 1–7, 2026).
+  Inference runs on a deterministic offline engine labeled MOCK unless a
+  live model endpoint is configured; the UI badge above always says which.
+</footer>
 
 <script src="app.js"></script>
 </body>
