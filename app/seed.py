@@ -1,8 +1,8 @@
 """Seed data — knowledge base articles and demo tickets.
 
-Kept deliberately small and realistic: this is the workspace a judge
-sees on first load. Run automatically on first server start when the
-database is empty.
+The KB is seeded ONCE, when the articles table is empty, so articles
+a user adds or edits through the UI are never overwritten by a server
+restart. Demo tickets are created on demand via POST /api/demo/seed.
 """
 from .smartdb import SmartDatabase
 
@@ -33,7 +33,7 @@ KB = [
      "billing name and tax ID on an invoice can be corrected once per "
      "invoice from the same page; corrections re-issue the PDF and "
      "keep the original number.",
-     "billing invoice pdf"),
+     "billing invoice pdf tax"),
     ("kb-sso-setup", "Setting up SSO / SAML",
      "SSO is available on Team plans. Admins configure it under "
      "Settings > Security; we support Okta, Google Workspace and "
@@ -45,6 +45,48 @@ KB = [
      "Exceeding it returns HTTP 429 with a Retry-After header. Batch "
      "endpoints count as one request per call, not per item.",
      "api rate limit 429 developer"),
+    ("kb-cancel-plan", "Cancelling a subscription and data retention",
+     "Customers can cancel anytime under Settings > Billing; the plan "
+     "stays active until the end of the paid period and no further "
+     "charges are made. Workspace data is retained for 30 days after "
+     "cancellation and can be exported during that window; after 30 "
+     "days it is permanently deleted. Annual plans cancelled within "
+     "the first 14 days are refunded in full.",
+     "billing cancel subscription refund retention"),
+    ("kb-password-reset", "Resetting a forgotten password",
+     "Use the 'Forgot password' link on the sign-in page; the reset "
+     "link is valid for 60 minutes and can be requested at most 3 "
+     "times per hour. If the email does not arrive, check spam and "
+     "confirm the address on the account. Support cannot set a "
+     "password manually for a customer.",
+     "account password reset login access"),
+    ("kb-mobile-sync", "Mobile app sync problems",
+     "If the mobile app shows stale data, pull to refresh and confirm "
+     "the app is on the latest version. Background sync pauses when "
+     "the OS battery saver is on. Signing out and back in forces a "
+     "full re-sync; unsynced offline changes are uploaded first and "
+     "are not lost.",
+     "bug sync mobile app stale"),
+    ("kb-upgrade-team", "Upgrading to a Team plan",
+     "Upgrading from Settings > Billing takes effect immediately and "
+     "is prorated: only the remaining days of the cycle are charged. "
+     "Team plans add SSO, shared workspaces and priority support. "
+     "Downgrading is possible at the next renewal date only.",
+     "billing upgrade team plan price subscription"),
+    ("kb-data-export", "Exporting your workspace data",
+     "Workspace admins can export all data (projects, comments, "
+     "files metadata) from Settings > Data as a ZIP archive. Exports "
+     "up to 1 GB are generated in the browser; larger exports are "
+     "prepared server-side and delivered by an email download link "
+     "within 24 hours.",
+     "data export download archive zip"),
+    ("kb-webhook-fail", "Webhook delivery failures",
+     "Failed webhook deliveries are retried with exponential backoff "
+     "for 72 hours and then marked failed. Every delivery attempt, "
+     "including the response status and body, is visible under "
+     "Settings > Developers > Webhooks. Endpoints must answer with a "
+     "2xx status within 10 seconds.",
+     "api webhook developer failure retry"),
 ]
 
 DEMO_TICKETS = [
@@ -60,12 +102,35 @@ DEMO_TICKETS = [
      "Every time I export our quarterly report the app crashes. The "
      "report is large, maybe 80k rows. We're on the latest version as "
      "far as I know.", "sari@example.com"),
+    ("Need to cancel and export our data",
+     "We are closing our workspace next month. How do I cancel the "
+     "subscription, and can I still export our data after cancelling? "
+     "I need the invoice for the last period too.",
+     "bima@example.com"),
+    ("API keeps returning 429",
+     "Our integration gets HTTP 429 errors every afternoon even "
+     "though we batch our calls. What is the actual rate limit and "
+     "does the batch endpoint count differently?", "dev@acme.io"),
+    ("Invoices show the wrong company name",
+     "The billing name on our invoice PDF is our old company name. "
+     "Can the invoice be corrected and re-issued with the new tax ID "
+     "as well?", "finance@globex.com"),
+    ("Mobile app shows stale data",
+     "The mobile app keeps showing last week's numbers while the web "
+     "version is correct. Sync seems broken on my phone, is there a "
+     "way to force it?", "putri@example.com"),
+    ("Thinking of upgrading to Team",
+     "We are 12 people now and need SSO. If we upgrade to the Team "
+     "plan mid-cycle, how is the price charged? Also, can we set up "
+     "SAML with Google Workspace?", "admin@initech.com"),
 ]
 
 
 def seed(db: SmartDatabase) -> None:
-    for aid, title, body, tags in KB:
-        db.add_kb_article(aid, title, body, tags)
+    """Seed the KB only when it is empty (never clobbers user edits)."""
+    if db.kb_count() == 0:
+        for aid, title, body, tags in KB:
+            db.add_kb_article(aid, title, body, tags)
 
 
 def seed_demo_tickets(db: SmartDatabase) -> list[dict]:

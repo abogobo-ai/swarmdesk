@@ -66,6 +66,17 @@ CREATE TABLE IF NOT EXISTS agent_memory (
 """
 
 
+# Common English words carry no retrieval signal; counting them
+# would inflate the coverage of unrelated articles.
+_STOPWORDS = {
+    "the", "and", "for", "are", "was", "were", "with", "this", "that",
+    "our", "your", "you", "can", "how", "what", "when", "every", "from",
+    "have", "has", "had", "not", "but", "all", "any", "now", "get",
+    "got", "please", "help", "keeps", "keep", "seems", "seem", "also",
+    "just", "very", "much", "many", "into", "out", "back", "few",
+}
+
+
 def _hash(payload) -> str:
     raw = json.dumps(payload, sort_keys=True, default=str).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:16]
@@ -150,18 +161,59 @@ class SmartDatabase:
                 )
             self._conn.commit()
 
+    def list_kb_articles(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM kb_articles ORDER BY id"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_kb_article(self, aid: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM kb_articles WHERE id = ?", (aid,)
+            ).fetchone()
+        return dict(row) if row else None
+
+    def kb_count(self) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM kb_articles").fetchone()
+        return int(row["n"])
+
+    def delete_kb_article(self, aid: str) -> bool:
+        with self._lock:
+            cur = self._conn.execute(
+                "DELETE FROM kb_articles WHERE id = ?", (aid,))
+            if self._fts:
+                self._conn.execute("DELETE FROM kb_fts WHERE id = ?", (aid,))
+            self._conn.commit()
+        return cur.rowcount > 0
+
     def search_kb(self, query: str, limit: int = 3) -> list[dict]:
-        """Retrieve KB articles relevant to a query (FTS5, LIKE fallback)."""
-        terms = [t for t in query.split() if len(t) > 2][:8]
+        """Retrieve KB articles relevant to a query (FTS5, LIKE fallback).
+
+        Raw OR-matching over-fetches: almost any ticket shares *some*
+        word with most of the KB. Candidates are therefore re-scored
+        by distinct-term coverage (how many different query terms an
+        article actually contains) and only articles with at least
+        half the best candidate's coverage — and at least 2 terms —
+        are kept. A ticket about one topic grounds in one article; a
+        genuinely multi-topic ticket grounds in several, which is
+        exactly what the Verifier's grounding gate needs to see.
+        """
+        terms = list({t.lower() for t in query.split()
+                      if len(t) > 2 and t.lower() not in _STOPWORDS})
         if not terms:
             return []
+        fetch = max(limit * 4, limit)
         with self._lock:
             if self._fts:
-                match = " OR ".join(f'"{t}"' for t in terms)
+                match = " OR ".join(f'"{t}"' for t in terms[:12])
                 rows = self._conn.execute(
                     "SELECT id, title, body, tags FROM kb_fts"
                     " WHERE kb_fts MATCH ? ORDER BY rank LIMIT ?",
-                    (match, limit),
+                    (match, fetch),
                 ).fetchall()
             else:
                 like = " OR ".join("body LIKE ? OR title LIKE ?" for _ in terms)
@@ -169,9 +221,19 @@ class SmartDatabase:
                 rows = self._conn.execute(
                     f"SELECT id, title, body, tags FROM kb_articles"
                     f" WHERE {like} LIMIT ?",
-                    (*params, limit),
+                    (*params, fetch),
                 ).fetchall()
-        return [dict(r) for r in rows]
+        scored = []
+        for r in rows:
+            text = f"{r['title']} {r['tags']} {r['body']}".lower()
+            coverage = sum(1 for t in terms if t in text)
+            if coverage >= 2:
+                scored.append((coverage, dict(r)))
+        if not scored:
+            return []
+        best = max(c for c, _ in scored)
+        kept = [a for c, a in scored if c >= best / 2]
+        return kept[:limit]
 
     # -- audit / provenance --------------------------------------------
     def audit(self, trace_id: str, ticket_id: str | None, agent: str,
@@ -191,6 +253,42 @@ class SmartDatabase:
                 "SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # -- dashboard statistics -------------------------------------------
+    def stats(self) -> dict:
+        """Aggregate counters for the dashboard, computed from the
+        ticket table and the append-only audit log (single source of
+        truth — no separate counters that could drift)."""
+        with self._lock:
+            by_status = {r["status"]: r["n"] for r in self._conn.execute(
+                "SELECT status, COUNT(*) AS n FROM tickets GROUP BY status")}
+            total = sum(by_status.values())
+            audit_rows = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM audit_log").fetchone()["n"]
+            verified_tickets = self._conn.execute(
+                "SELECT COUNT(DISTINCT ticket_id) AS n FROM audit_log"
+                " WHERE agent = 'verifier'").fetchone()["n"]
+            bounces = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM audit_log WHERE step = 'revise'"
+            ).fetchone()["n"]
+            kb = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM kb_articles").fetchone()["n"]
+        return {
+            "tickets_total": total,
+            "tickets_by_status": by_status,
+            "tickets_ready": by_status.get("ready", 0),
+            "tickets_sent": by_status.get("sent", 0),
+            "audit_events": audit_rows,
+            "avg_agent_steps_per_ticket": (
+                round(audit_rows / verified_tickets, 1)
+                if verified_tickets else 0),
+            "verifier_checks": verified_tickets,
+            "verifier_bounces": bounces,
+            "verifier_bounce_rate": (
+                round(bounces / verified_tickets, 3)
+                if verified_tickets else 0),
+            "kb_articles": kb,
+        }
 
     # -- agent memory ----------------------------------------------------
     def memory_set(self, key: str, value) -> None:
