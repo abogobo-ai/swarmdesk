@@ -67,11 +67,14 @@ presents mock output as a live model call.
 
 An optional live provider needs no key: **Pollinations**
 (`https://text.pollinations.ai/openai`, OpenAI-compatible) was verified
-with real calls on 2 Dec 2026 — see `.env.example`. Its anonymous tier
-allows ~100 replies/day **per IP**, so on shared egress IPs the quota
-can be exhausted (HTTP 402 `FREE_LIMIT`); when that happens the engine
-falls back to MOCK and the badge says so. Any other OpenAI-compatible
-endpoint (with key) works via the same env vars.
+with real calls on 2 Dec 2026, including a full structured classify
+call through this app's own `RemoteProvider` (returned with
+`"provider": "openai-compatible"` — see `.env.example` to enable it).
+Its anonymous tier allows ~100 replies/day **per IP**, so on shared
+egress IPs the quota can be exhausted (HTTP 402 `FREE_LIMIT`, observed
+and logged); when that happens the engine falls back to MOCK and the
+badge says so. Any other OpenAI-compatible endpoint (with key) works
+via the same env vars.
 
 ## Validation (2 Dec 2026)
 
