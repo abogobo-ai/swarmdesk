@@ -79,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
-        if path == "/api/health":
+        if path in ("/api/health", "/kaithhealth"):
             providers = [p.name for p in engine._chain] or ["mock"]
             return self._json({
                 "ok": True,
